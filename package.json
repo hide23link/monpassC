@@ -20,7 +20,7 @@
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "encoding-japanese": "^2.2.0",
-    "hono": "^4.13.18",
+    "hono": "^4.13.26",
     "jose": "^5.9.6",
     "qrcode": "^1.5.4"
   },
