@@ -4,7 +4,6 @@ import { requireStudent, requireStaffOrAdmin } from "../middleware/auth";
 import { getConfig } from "../lib/config";
 import { getIssuePeriod, todayIso } from "../lib/settings";
 import { tokenUrlsafe } from "../lib/ids";
-import { htmlEscape } from "../lib/html";
 import { getEntryStatus } from "../lib/entry-stats";
 
 // チケット(招待QR)関連の全ルート。生徒によるQR発行・一覧・削除と、
@@ -50,22 +49,24 @@ ticketRoutes.post("/issue", requireStudent, async (c) => {
     return c.json({ detail: "QR発行期間外です" }, 400);
   }
 
+  // 上限の確認と登録は1つのSQL文で行う。別々にすると、同時に送られた発行要求が
+  // すべて「まだ上限内」と判定されて、上限を超えて登録できてしまうため。
+  const ticketId = tokenUrlsafe(12);
+  const inserted = await db
+    .prepare(
+      `INSERT INTO tickets (id, student_id, guest_name)
+       SELECT ?1, ?2, ?3
+       WHERE (SELECT COUNT(*) FROM tickets WHERE student_id = ?2 AND is_valid = 1) < ?4`,
+    )
+    .bind(ticketId, studentId, guestName, config.maxTickets)
+    .run();
+  if (inserted.meta.changes === 0) {
+    return c.json({ detail: `発行上限（${config.maxTickets}枚）に達しています` }, 403);
+  }
   const countRow = await db
     .prepare("SELECT COUNT(*) as cnt FROM tickets WHERE student_id = ? AND is_valid = 1")
     .bind(studentId)
     .first<{ cnt: number }>();
-  const count = countRow?.cnt ?? 0;
-  if (count >= config.maxTickets) {
-    return c.json({ detail: `発行上限（${config.maxTickets}枚）に達しています` }, 403);
-  }
-
-  const ticketId = tokenUrlsafe(12);
-  const safeGuestName = htmlEscape(guestName);
-
-  await db
-    .prepare("INSERT INTO tickets (id, student_id, guest_name) VALUES (?, ?, ?)")
-    .bind(ticketId, studentId, safeGuestName)
-    .run();
 
   const issued = await db
     .prepare(
@@ -76,11 +77,11 @@ ticketRoutes.post("/issue", requireStudent, async (c) => {
 
   return c.json({
     ticket_id: ticketId,
-    guest_name: safeGuestName,
+    guest_name: guestName,
     student_id: studentId,
     student_name: issued?.name ?? studentId,
     created_at: issued?.created_at ?? "",
-    remaining: config.maxTickets - (count + 1),
+    remaining: config.maxTickets - (countRow?.cnt ?? 0),
   });
 });
 

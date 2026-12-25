@@ -134,16 +134,36 @@ function formatScanTime(iso) {
   }
 }
 
+let scannerStarting = null;
+
+// カメラを止める。起動の途中で呼ばれることもあるので、起動が終わるのを待ってから止める。
+function stopScanner() {
+  const scanner = html5QrScanner;
+  if (!scanner) return;
+  html5QrScanner = null;
+  scannerStarting.then(() => scanner.stop()).catch(() => {});
+}
+
+// 画面を離れたらカメラを止める
+window.addEventListener('hashchange', () => {
+  if (window.location.hash.split('?')[0] !== '#/staff') stopScanner();
+});
+
 function startScanner() {
   if (typeof Html5Qrcode === 'undefined') return;
+  // 画面の準備中に別の画面へ移っていたら、カメラを起動しない
+  if (window.location.hash.split('?')[0] !== '#/staff') return;
+  stopScanner();
   html5QrScanner = new Html5Qrcode('qr-reader');
-  html5QrScanner.start(
+  scannerStarting = html5QrScanner.start(
     { facingMode: 'environment' },
     { fps: 10, qrbox: { width: 250, height: 250 } },
     onScanSuccess,
     () => {}
-  ).catch(() => {
-    document.getElementById('qr-reader').innerHTML =
+  );
+  scannerStarting.catch(() => {
+    const reader = document.getElementById('qr-reader');
+    if (reader) reader.innerHTML =
       '<p class="text-center text-gray-400 py-8 text-sm">カメラの起動に失敗しました</p>';
   });
 }

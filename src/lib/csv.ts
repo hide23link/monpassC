@@ -82,7 +82,9 @@ export function parseCsv(text: string): string[][] {
 }
 
 function toCsvField(value: unknown): string {
-  const s = String(value ?? "");
+  let s = String(value ?? "");
+  // 表計算ソフトが数式として実行しないよう、先頭が = + - @ タブ 改行 の値には ' を付ける
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   if (/[",\r\n]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }

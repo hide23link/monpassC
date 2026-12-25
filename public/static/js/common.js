@@ -106,9 +106,8 @@ function togglePw(inputId, eyeId) {
 }
 
 // テンプレートリテラルでHTMLを組み立てる際、ユーザー入力(氏名等)を埋め込む前に
-// 必ずこれを通す。招待者名(guest_name)はサーバー側で保存時にすでにエスケープ
-// 済み(src/lib/html.ts)だが、氏名・クラス名など他のフィールドはサーバー側で
-// エスケープしていないため、表示側でのエスケープが唯一のXSS対策になる。
+// 必ずこれを通す。招待者名・氏名・クラス名などはサーバー側では入力のまま保存して
+// いるため、表示側でのエスケープが唯一のXSS対策になる。
 function escHtml(s) {
   return String(s ?? '')
     .replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -128,7 +127,10 @@ function jsArg(v) {
 function formatDate(iso) {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleString('ja-JP', {
+    // D1の datetime('now')(発行日時)は "YYYY-MM-DD HH:MM:SS" のUTCで、時差の指定がない。
+    // そのまま渡すと現地時刻と解釈されて9時間ずれるので、UTCと明示する。
+    const utc = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(iso) ? iso.replace(' ', 'T') + 'Z' : iso;
+    return new Date(utc).toLocaleString('ja-JP', {
       month: 'numeric', day: 'numeric',
       hour: '2-digit', minute: '2-digit'
     });

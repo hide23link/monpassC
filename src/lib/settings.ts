@@ -19,9 +19,8 @@ export async function getIssuePeriod(
   };
 }
 
-// Cloudflare Workersはリクエスト元の地域に関係なく常にUTCで動作するため、
-// 発行期間の比較に使う「今日」は常にUTC基準の今日になる。現地の日付の変わり目と
-// UTCの日付の変わり目がズレるタイムゾーンの学校で使う場合は注意。
-export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+// Cloudflare Workersは常にUTCで動作するため、9時間進めた時刻をUTCとして読み、
+// 発行期間の比較に使う「今日」を日本の日付にする(jwt.tsと同じ方法)。
+export function todayIso(now: Date = new Date()): string {
+  return new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }

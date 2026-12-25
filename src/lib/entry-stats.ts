@@ -3,10 +3,10 @@
 // 「現在の来場状況」を確認できるよう追加した)の両方から呼ばれる。
 
 // 入場時刻を30分単位の区切り(例: "14:00" or "14:30")に丸める。ダッシュボードの
-// 「時間帯別入場数」棒グラフのX軸ラベルになる。UTC基準で丸めている点に注意
-// (todayIso()と同じ理由でWorkersはUTC動作のため)。
+// 「時間帯別入場数」棒グラフのX軸ラベルになる。WorkersはUTC動作のため、
+// 9時間進めた時刻をUTCとして読んで日本時間にする(jwt.tsと同じ方法)。
 export function bucketKey(usedAt: string): string | null {
-  const d = new Date(usedAt);
+  const d = new Date(new Date(usedAt).getTime() + 9 * 3600 * 1000);
   if (Number.isNaN(d.getTime())) return null;
   const hh = String(d.getUTCHours()).padStart(2, "0");
   const mm = d.getUTCMinutes() >= 30 ? "30" : "00";
