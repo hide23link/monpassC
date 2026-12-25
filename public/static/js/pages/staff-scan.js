@@ -172,22 +172,35 @@ async function onScanSuccess(decodedText) {
 
     try {
       const res = await API.post('/ticket/scan', { ticket_id: ticketId });
+      // 会場Wi-Fiの認証ページなどは200でHTMLを返す。JSONでなければ入場を確認できていない
+      if (!res || typeof res !== 'object') throw new Error('応答がJSONではありません');
       const guestName = res.guest_name || '';
       showScanResult('ok', `入場OK ${guestName}`, ticketId);
       addHistory({ ticketId, status: 'ok', label: `✅ 入場OK`, time: new Date() });
       loadStatus();
       loadMyScans();
     } catch (e) {
-      const msg = e.message || '';
-      if (msg.includes('入場済み') || msg.includes('already')) {
+      // エラー文言ではなくHTTPステータスで分ける。QRが原因でない失敗(通信断・
+      // ログイン切れ・サーバー障害)を「不正なQR」と出すと、正しい来場者を
+      // 追い返してしまうため。statusがないのはfetch自体の失敗(通信断)。
+      if (e.status === 409) {
         showScanResult('ng', '入場済み', ticketId);
         addHistory({ ticketId, status: 'ng', label: '❌ 入場済み', time: new Date() });
-      } else if (msg.includes('無効') || msg.includes('invalid')) {
+      } else if (e.status === 400) {
         showScanResult('ng', '無効なチケット', ticketId);
         addHistory({ ticketId, status: 'ng', label: '❌ 無効', time: new Date() });
-      } else {
+      } else if (e.status === 404) {
         showScanResult('ng', '不正なQR', ticketId);
         addHistory({ ticketId, status: 'ng', label: '❌ 不正', time: new Date() });
+      } else {
+        const reason = !e.status ? '通信エラー'
+          : e.status === 401 ? 'ログインし直してください'
+          : e.status === 403 ? '権限がありません'
+          : 'サーバーエラー';
+        showScanResult('ng', reason, ticketId);
+        // 401はapi.jsがログイン画面へ移すため、画面が変わっても残るトーストでも知らせる
+        if (e.status === 401) showToast(reason, 'error');
+        addHistory({ ticketId, status: 'ng', label: `⚠️ ${reason}`, time: new Date() });
       }
     }
   } finally {

@@ -19,21 +19,16 @@ function key(secret: string) {
   return new TextEncoder().encode(secret);
 }
 
-// スタッフ/管理者トークンの有効期限に使う「今日の23:59:59 UTC」を返す。
+// スタッフ/管理者トークンの有効期限に使う「日本時間の今日の23:59:59」を返す。
 // 日をまたぐと自動的に失効するので、前日ログインしたスタッフの端末を
 // 翌日まで有効なままにしてしまう事故を防げる。
-export function todayMidnightUtc(): number {
-  const now = new Date();
-  const midnight = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-    23,
-    59,
-    59,
-    0,
-  );
-  return Math.floor(midnight / 1000);
+// WorkersはUTCで動くため、UTC基準にすると日本時間の朝9時に切れてしまう。
+export function todayEndJst(): number {
+  const JST_OFFSET_MS = 9 * 3600 * 1000;
+  // 9時間進めた時刻をUTCとして読むと、日本時間の年月日になる
+  const jst = new Date(Date.now() + JST_OFFSET_MS);
+  const end = Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate(), 23, 59, 59, 0);
+  return Math.floor((end - JST_OFFSET_MS) / 1000);
 }
 
 async function makeToken(payload: JwtPayload, secret: string): Promise<string> {
@@ -64,7 +59,7 @@ export async function issueStaffToken(
     sub: staffId,
     role,
     iat: now,
-    exp: todayMidnightUtc(),
+    exp: todayEndJst(),
   };
   return makeToken(payload, secret);
 }
